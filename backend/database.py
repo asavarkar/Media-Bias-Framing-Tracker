@@ -1,17 +1,28 @@
-from pymongo import MongoClient, ASCENDING
-from pymongo.collection import Collection
-from datetime import datetime
-from backend.config import MONGO_URI, DB_NAME
-
+from datetime import datetime, timezone
 
 import certifi
-_client = MongoClient(MONGO_URI, tlsCAFile=certifi.where())
+from pymongo import ASCENDING, DESCENDING, MongoClient
+from pymongo.collection import Collection
+
+from backend.config import DB_NAME, MONGO_URI
+
+_client = None
+
+
+def utcnow() -> datetime:
+    """Current UTC time without a timezone, which is how MongoDB returns dates."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 def get_client() -> MongoClient:
     global _client
     if _client is None:
-        _client = MongoClient(MONGO_URI)
+        # Passing tlsCAFile turns TLS on, which a plain local MongoDB rejects,
+        # so only do it for Atlas (mongodb+srv) connections.
+        options = {}
+        if MONGO_URI.startswith("mongodb+srv://"):
+            options["tlsCAFile"] = certifi.where()
+        _client = MongoClient(MONGO_URI, **options)
     return _client
 
 
@@ -45,8 +56,14 @@ def init_indexes():
     clusters().create_index([("cluster_id", ASCENDING)])
 
 
-def log_pipeline_run(article_count: int):
+def log_pipeline_run(article_count: int, cluster_count: int):
     pipeline_runs().insert_one({
-        "timestamp": datetime.utcnow(),
+        "timestamp": utcnow(),
         "article_count": article_count,
+        "cluster_count": cluster_count,
     })
+
+
+def last_pipeline_run() -> datetime | None:
+    run = pipeline_runs().find_one(sort=[("timestamp", DESCENDING)])
+    return run["timestamp"] if run else None

@@ -1,6 +1,3 @@
-import spacy
-import textstat
-from transformers import pipeline as hf_pipeline
 from backend import database as db
 
 _sentiment_pipe = None
@@ -16,6 +13,7 @@ HEDGE_WORDS = {
 def get_sentiment_pipe():
     global _sentiment_pipe
     if _sentiment_pipe is None:
+        from transformers import pipeline as hf_pipeline
         _sentiment_pipe = hf_pipeline(
             "sentiment-analysis",
             model="cardiffnlp/twitter-roberta-base-sentiment-latest",
@@ -28,6 +26,7 @@ def get_sentiment_pipe():
 def get_nlp():
     global _nlp
     if _nlp is None:
+        import spacy
         _nlp = spacy.load("en_core_web_sm")
     return _nlp
 
@@ -58,6 +57,8 @@ def extract_framing_features(text: str) -> dict:
             "reading_ease": 0.0,
             "avg_sentence_length": 0.0,
         }
+    import textstat
+
     nlp = get_nlp()
     doc = nlp(text[:2000])
     tokens = [t for t in doc if not t.is_punct and not t.is_space]

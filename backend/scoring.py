@@ -1,4 +1,5 @@
 import numpy as np
+
 from backend import database as db
 from backend.config import MIN_OUTLETS_FOR_SCORING
 

@@ -1,15 +1,39 @@
+import html
+import re
 import ssl
 import time
 import urllib.request
+from datetime import timedelta
+
 import certifi
 import feedparser
-from datetime import datetime, timedelta
-from newsapi import NewsApiClient
-from backend.config import NEWSAPI_KEY, OUTLETS, OUTLET_RSS
+
 from backend import database as db
+from backend.config import (
+    MAX_ARTICLE_AGE_HOURS,
+    NEWSAPI_KEY,
+    OUTLET_RSS,
+    OUTLETS,
+)
 
 # SSL context that trusts certifi's CA bundle (fixes macOS Python SSL errors)
 _SSL_CTX = ssl.create_default_context(cafile=certifi.where())
+
+
+def clean_text(text: str) -> str:
+    """Strip the HTML that some feeds put in their summaries."""
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", text)).split())
+
+
+def published_iso(entry) -> str:
+    """Publication time as ISO 8601, so that it sorts correctly as text."""
+    parsed = entry.get("published_parsed")
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", parsed) if parsed else ""
+
+
+def is_recent(published_at: str) -> bool:
+    cutoff = db.utcnow() - timedelta(hours=MAX_ARTICLE_AGE_HOURS)
+    return not published_at or published_at >= cutoff.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def fetch_from_newsapi() -> list[dict]:
@@ -17,8 +41,10 @@ def fetch_from_newsapi() -> list[dict]:
         print("No NEWSAPI_KEY set — skipping NewsAPI fetch")
         return []
 
+    from newsapi import NewsApiClient
+
     client = NewsApiClient(api_key=NEWSAPI_KEY)
-    from_date = (datetime.utcnow() - timedelta(hours=24)).strftime("%Y-%m-%dT%H:%M:%S")
+    from_date = (db.utcnow() - timedelta(hours=24)).strftime("%Y-%m-%dT%H:%M:%S")
     articles = []
 
     for name, source_id in OUTLETS.items():
@@ -38,7 +64,7 @@ def fetch_from_newsapi() -> list[dict]:
                     "content": a.get("content") or "",
                     "url": a.get("url") or "",
                     "published_at": a.get("publishedAt") or "",
-                    "fetched_at": datetime.utcnow(),
+                    "fetched_at": db.utcnow(),
                 })
         except Exception as e:
             print(f"NewsAPI error for {name}: {e}")
@@ -65,26 +91,31 @@ def _fetch_rss_with_ssl(url: str):
 def fetch_from_rss() -> dict[str, dict]:
     """Returns dict keyed by URL with article data."""
     rss_articles = {}
-    for name, rss_url in OUTLET_RSS.items():
-        try:
-            feed = _fetch_rss_with_ssl(rss_url)
-            for entry in feed.entries[:20]:
-                url = entry.get("link", "")
-                if not url:
-                    continue
-                summary = entry.get("summary", "") or entry.get("description", "") or ""
-                rss_articles[url] = {
-                    "source": name,
-                    "title": entry.get("title", ""),
-                    "description": summary[:1000],
-                    "content": summary[:2000],
-                    "url": url,
-                    "published_at": entry.get("published", ""),
-                    "fetched_at": datetime.utcnow(),
-                }
-        except Exception as e:
-            print(f"RSS error for {name}: {e}")
-        time.sleep(0.2)
+    for name, feed_urls in OUTLET_RSS.items():
+        found = {}
+        for feed_url in feed_urls:
+            try:
+                for entry in _fetch_rss_with_ssl(feed_url).entries:
+                    url = entry.get("link", "")
+                    published_at = published_iso(entry)
+                    if not url or not is_recent(published_at):
+                        continue
+                    summary = clean_text(entry.get("summary", "") or entry.get("description", "") or "")
+                    found[url] = {
+                        "source": name,
+                        "title": clean_text(entry.get("title", "")),
+                        "description": summary[:1000],
+                        "content": summary[:2000],
+                        "url": url,
+                        "published_at": published_at,
+                        "fetched_at": db.utcnow(),
+                    }
+            except Exception as e:
+                print(f"RSS error for {feed_url}: {e}")
+            time.sleep(0.2)
+        # One bad feed shouldn't stop the run, but it should be easy to notice.
+        print(f"  {name}: {len(found)} articles" + ("" if found else " (check its feeds)"))
+        rss_articles.update(found)
     return rss_articles
 
 
@@ -100,7 +131,6 @@ def store_articles(articles: list[dict]) -> int:
                     "cluster_id": None,
                     "sentiment_score": None,
                     "framing_features": None,
-                    "embedding": None,
                 }, "$set": article},
                 upsert=True,
             )
@@ -128,5 +158,5 @@ def run_ingestion() -> int:
 
     count = store_articles(list(merged.values()))
     print(f"Ingestion complete: {count} articles stored/updated")
-    db.log_pipeline_run(count)
     return count
+

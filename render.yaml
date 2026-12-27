@@ -1,0 +1,19 @@
+# Render blueprint for the API. It needs no ML libraries because GitHub Actions
+# runs the pipeline and writes the results to MongoDB Atlas.
+services:
+  - type: web
+    name: medialens-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements-api.txt
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: RUN_SCHEDULER
+        value: "false"
+      - key: ALLOWED_ORIGINS
+        value: https://asavarkar.github.io
+      - key: MONGO_URI
+        sync: false # Render asks for this one
