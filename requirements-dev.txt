@@ -1,0 +1,9 @@
+# What the tests and linter need. The tests replace the ML models with fakes.
+-r requirements-api.txt
+scikit-learn==1.5.2
+numpy
+feedparser==6.0.11
+httpx==0.29.0
+mongomock==4.3.0
+pytest==9.2.0
+ruff==0.17.8

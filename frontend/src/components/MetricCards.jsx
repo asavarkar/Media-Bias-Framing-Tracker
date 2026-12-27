@@ -1,13 +1,5 @@
-import { useState, useEffect } from 'react'
-import { getSummary } from '../api'
-
-export default function MetricCards() {
-  const [data, setData] = useState(null)
-
-  useEffect(() => {
-    getSummary().then(setData).catch(console.error)
-  }, [])
-
+export default function MetricCards({ data, failed }) {
+  if (failed && !data) return <div className="empty">Couldn't load the data. Try again in a minute.</div>
   if (!data) return <div className="loading">Loading metrics...</div>
 
   return (
@@ -53,7 +45,7 @@ export default function MetricCards() {
       <div className="card">
         <div
           className="label section-title-tooltip"
-          data-tooltip="Number of distinct story groups found by the ML clustering algorithm from today's articles."
+          data-tooltip="Number of stories covered by at least two articles, found by grouping similar headlines."
         >
           Topics Clustered
         </div>

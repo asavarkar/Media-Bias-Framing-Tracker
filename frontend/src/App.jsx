@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { loadSummary } from './api'
 import MetricCards from './components/MetricCards'
 import TopicBarChart from './components/TopicBarChart'
 import FramingDivergenceChart from './components/FramingDivergenceChart'
@@ -6,12 +7,12 @@ import StoryTable from './components/StoryTable'
 import OutletSidebar from './components/OutletSidebar'
 
 export default function App() {
-  const [now, setNow] = useState(new Date())
+  const [summary, setSummary] = useState(null)
+  const [failed, setFailed] = useState(false)
 
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 60_000)
-    return () => clearInterval(id)
-  }, [])
+  useEffect(() => loadSummary(setSummary, () => setFailed(true)), [])
+
+  const updatedAt = summary?.updated_at && new Date(summary.updated_at)
 
   return (
     <div className="app">
@@ -21,20 +22,22 @@ export default function App() {
           <div className="subtitle">News Framing Analyzer — ML-powered divergence scoring across outlets</div>
         </div>
         <div className="last-updated">
-          Last checked: {now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          {updatedAt && `Data from ${updatedAt.toLocaleString([], {
+            month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+          })}`}
         </div>
       </header>
 
       <OutletSidebar />
 
       <main className="main-content">
-        <MetricCards />
+        <MetricCards data={summary} failed={failed} />
 
         <div className="chart-row">
           <div className="chart-card">
             <h3
               className="section-title-tooltip"
-              data-tooltip="How many articles each story cluster received across all outlets today — larger bars mean more coverage."
+              data-tooltip="How many articles each story cluster received across all outlets — larger bars mean more coverage."
             >
               Stories by Topic
             </h3>
@@ -56,7 +59,7 @@ export default function App() {
             className="section-title-tooltip"
             data-tooltip="Stories where outlets disagreed most sharply in their framing — a higher score means wider sentiment gap between outlets covering the same event."
           >
-            High-Divergence Stories
+            Most Divergent Stories
           </h3>
           <StoryTable />
         </div>

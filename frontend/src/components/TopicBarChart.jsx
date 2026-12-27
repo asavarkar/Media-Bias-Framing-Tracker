@@ -4,16 +4,14 @@ import {
   Chart as ChartJS, CategoryScale, LinearScale, BarElement,
   Tooltip, Legend,
 } from 'chart.js'
-import { getTopics } from '../api'
+import { loadTopics } from '../api'
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend)
 
 export default function TopicBarChart() {
   const [topics, setTopics] = useState([])
 
-  useEffect(() => {
-    getTopics().then(setTopics).catch(console.error)
-  }, [])
+  useEffect(() => loadTopics(setTopics), [])
 
   if (!topics.length) return <div className="loading">Loading topics...</div>
 
@@ -26,7 +24,7 @@ export default function TopicBarChart() {
         label: 'Articles',
         data: top.map(t => t.article_count),
         backgroundColor: top.map(t =>
-          (t.divergence_score ?? 0) >= 6
+          (t.divergence_score ?? 0) >= 5
             ? 'rgba(239,68,68,0.7)'
             : 'rgba(37,99,235,0.65)'
         ),
@@ -42,6 +40,7 @@ export default function TopicBarChart() {
     maintainAspectRatio: false,
     plugins: { legend: { display: false }, tooltip: {
       callbacks: {
+        title: ([item]) => top[item.dataIndex].headline || item.label,
         afterLabel: (ctx) => {
           const t = top[ctx.dataIndex]
           return t.divergence_score != null

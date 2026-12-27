@@ -1,6 +1,6 @@
 /**
- * Converts a raw outlet key like "the-wall-street-journal" into
- * a display name like "The Wall Street Journal".
+ * Converts a raw outlet key like "the-guardian" into
+ * a display name like "The Guardian".
  */
 const OUTLET_DISPLAY_NAMES = {
   'cnn':                      'CNN',
@@ -10,11 +10,6 @@ const OUTLET_DISPLAY_NAMES = {
   'politico':                 'Politico',
   'the-guardian':             'The Guardian',
   'abc-news':                 'ABC News',
-  'reuters':                  'Reuters',
-  'associated-press':         'Associated Press',
-  'the-wall-street-journal':  'The Wall Street Journal',
-  'the-new-york-times':       'The New York Times',
-  'washington-post':          'Washington Post',
 }
 
 export function formatOutletName(key) {
