@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { getStories, getOutlets } from '../api'
+import { loadStories, loadOutlets } from '../api'
 import { formatOutletName } from '../utils'
 
 function DivergenceBar({ score }) {
@@ -53,23 +53,22 @@ export default function StoryTable() {
   const [outletLeans, setOutletLeans] = useState({})
 
   useEffect(() => {
-    getStories(5.0).then(setStories).catch(console.error)
-    getOutlets().then(outlets => {
-      const leans = {}
-      outlets.forEach(o => { leans[o.outlet] = o.lean_label })
-      setOutletLeans(leans)
-    }).catch(console.error)
+    const stopStories = loadStories(setStories)
+    const stopOutlets = loadOutlets(outlets => {
+      setOutletLeans(Object.fromEntries(outlets.map(o => [o.outlet, o.lean_label])))
+    })
+    return () => { stopStories(); stopOutlets() }
   }, [])
 
   if (!stories.length) return (
     <div className="empty">
-      No high-divergence stories found yet. Run the pipeline to populate data.
+      No story was covered by three or more outlets in the latest run.
     </div>
   )
 
   return (
     <div>
-      {stories.map(story => (
+      {stories.slice(0, 12).map(story => (
         <div key={story.cluster_id} className="story-row">
           <div>
             <div className="story-headline">{story.headline || story.label}</div>

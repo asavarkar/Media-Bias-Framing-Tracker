@@ -3,7 +3,7 @@ import { Bar } from 'react-chartjs-2'
 import {
   Chart as ChartJS, CategoryScale, LinearScale, BarElement, Tooltip, Legend,
 } from 'chart.js'
-import { getFraming, getTopics } from '../api'
+import { loadFraming, loadTopics } from '../api'
 import { formatOutletName } from '../utils'
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend)
@@ -13,13 +13,12 @@ export default function FramingDivergenceChart() {
   const [topics, setTopics] = useState([])
   const [selectedTopic, setSelectedTopic] = useState('')
 
-  useEffect(() => {
-    getTopics().then(setTopics).catch(console.error)
-  }, [])
+  useEffect(() => loadTopics(setTopics), [])
 
-  useEffect(() => {
-    getFraming(selectedTopic || null).then(setFraming).catch(console.error)
-  }, [selectedTopic])
+  // A story can disappear between the saved results and the live ones.
+  const selectedId = topics.some(t => t.cluster_id === selectedTopic) ? selectedTopic : ''
+
+  useEffect(() => loadFraming(selectedId, setFraming), [selectedId])
 
   const data = {
     labels: framing.map(f => formatOutletName(f.outlet)),
@@ -80,10 +79,10 @@ export default function FramingDivergenceChart() {
     <>
       <div className="topic-selector">
         <label>Topic:</label>
-        <select value={selectedTopic} onChange={e => setSelectedTopic(e.target.value)}>
+        <select value={selectedId} onChange={e => setSelectedTopic(e.target.value)}>
           <option value="">All Topics</option>
           {topics.map(t => (
-            <option key={t.cluster_id} value={t.label}>{t.label}</option>
+            <option key={t.cluster_id} value={t.cluster_id}>{t.label}: {t.headline}</option>
           ))}
         </select>
       </div>

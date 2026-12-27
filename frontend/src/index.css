@@ -159,6 +159,7 @@ a:hover { text-decoration: underline; }
   gap: 18px;
 }
 .chart-card {
+  min-width: 0; /* let long story names shrink instead of widening the card */
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -191,6 +192,8 @@ a:hover { text-decoration: underline; }
   font-weight: 500;
 }
 .topic-selector select {
+  flex: 1;
+  min-width: 0;
   background: var(--surface2);
   border: 1px solid var(--border);
   color: var(--text);
@@ -428,4 +431,8 @@ a:hover { text-decoration: underline; }
   .sidebar { display: none; }
   .metric-cards { grid-template-columns: repeat(2, 1fr); }
   .chart-row { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 600px) {
+  .story-row { grid-template-columns: 1fr; gap: 10px; }
 }

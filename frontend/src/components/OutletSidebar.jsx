@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { getOutlets, getOutletArticles } from '../api'
+import { loadOutlets, loadOutletArticles } from '../api'
 import { formatOutletName } from '../utils'
 
 function sentimentLabel(score) {
@@ -19,11 +19,7 @@ function sentimentColor(score) {
 function ArticlePanel({ outletName, onClose }) {
   const [articles, setArticles] = useState(null)
 
-  useEffect(() => {
-    getOutletArticles(outletName)
-      .then(setArticles)
-      .catch(console.error)
-  }, [outletName])
+  useEffect(() => loadOutletArticles(outletName, setArticles), [outletName])
 
   return (
     <div className="article-panel">
@@ -70,9 +66,7 @@ export default function OutletSidebar() {
   const [outlets, setOutlets] = useState([])
   const [selectedOutlet, setSelectedOutlet] = useState(null)
 
-  useEffect(() => {
-    getOutlets().then(setOutlets).catch(console.error)
-  }, [])
+  useEffect(() => loadOutlets(setOutlets), [])
 
   function handleOutletClick(outletKey) {
     setSelectedOutlet(prev => prev === outletKey ? null : outletKey)
